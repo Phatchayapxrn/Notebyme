@@ -7,5 +7,8 @@
     "directory": "./dist",
     // เปิดลิงก์ลึกๆ ตรงๆ ได้ เช่น /tasks หรือ /notes/xxx (ไม่ขึ้น 404)
     "not_found_handling": "single-page-application"
-  }
+  },
+  // ให้ Cloudflare สร้างเว็บตัวอย่างของ branch / Pull Request ได้ (คำสั่ง npx wrangler preview)
+  // เว้นว่างไว้ได้ ค่าอื่น (เช่น assets ด้านบน) ใช้ร่วมกันอยู่แล้ว
+  "previews": {}
 }
