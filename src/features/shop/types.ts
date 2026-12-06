@@ -11,6 +11,8 @@ export interface ShopMessage {
   text: string
   /** ลำดับการแสดง (เลขน้อยอยู่ก่อน) */
   orderNumber: number
+  /** อยู่หมวดไหน (null = ไม่มีหมวด) */
+  groupId: string | null
   createdAt: string
 }
 

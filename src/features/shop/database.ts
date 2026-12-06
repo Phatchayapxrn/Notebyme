@@ -28,7 +28,7 @@ async function moveToTrash(tableName: string, id: string) {
 export async function getAllShopMessages(): Promise<ShopMessage[]> {
   const { data, error } = await database
     .from(MESSAGES_TABLE)
-    .select('id, title, text, order_number, created_at')
+    .select('*') // * = ยังใช้ได้ แม้ยังไม่ได้รัน SQL ที่เพิ่มคอลัมน์ group_id
     .is('deleted_at', null)
     .order('order_number', { ascending: true })
     .order('created_at', { ascending: true })
@@ -38,16 +38,19 @@ export async function getAllShopMessages(): Promise<ShopMessage[]> {
     title: row.title as string,
     text: row.text as string,
     orderNumber: row.order_number as number,
+    groupId: (row.group_id as string | null | undefined) ?? null,
     createdAt: row.created_at as string,
   }))
 }
 
-/** เพิ่มชุดข้อความใหม่ (orderNumber = ลำดับ ใส่เลขมากสุด+1 จะได้ไปต่อท้าย) */
-export async function addShopMessage(newMessage: { title?: string; text: string; orderNumber: number }) {
+/** เพิ่มชุดข้อความใหม่ (orderNumber = ลำดับ ใส่เลขมากสุด+1 จะได้ไปต่อท้าย / groupId = เข้าหมวดไหน) */
+export async function addShopMessage(newMessage: { title?: string; text: string; orderNumber: number; groupId?: string | null }) {
   const { error } = await database.from(MESSAGES_TABLE).insert({
     title: newMessage.title ?? '',
     text: newMessage.text,
     order_number: newMessage.orderNumber,
+    // ใส่ group_id เฉพาะตอนเลือกหมวด (ไม่พังถ้ายังไม่ได้รัน 016_message_groups.sql)
+    ...(newMessage.groupId ? { group_id: newMessage.groupId } : {}),
   })
   stopIfError(error)
   tellListChanged(MESSAGES_TABLE)
@@ -56,6 +59,14 @@ export async function addShopMessage(newMessage: { title?: string; text: string;
 /** แก้ชื่อ / ข้อความของชุด */
 export async function saveShopMessage(messageId: string, changes: { title: string; text: string }) {
   const { error } = await database.from(MESSAGES_TABLE).update({ title: changes.title, text: changes.text }).eq('id', messageId)
+  stopIfError(error)
+  tellListChanged(MESSAGES_TABLE)
+}
+
+/** ย้ายชุดข้อความไปหมวดอื่น (null = ไม่มีหมวด) */
+export async function moveShopMessageToGroup(messageId: string, groupId: string | null) {
+  const { error } = await database.from(MESSAGES_TABLE).update({ group_id: groupId }).eq('id', messageId)
+  if (error?.message.includes('group_id')) throw new Error('ยังย้ายหมวดไม่ได้ ต้องรัน supabase/sql/016_message_groups.sql ก่อน')
   stopIfError(error)
   tellListChanged(MESSAGES_TABLE)
 }

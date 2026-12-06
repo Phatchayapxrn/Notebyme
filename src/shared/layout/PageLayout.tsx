@@ -78,7 +78,7 @@ export function PageLayout({ features: allLoginFeatures }: { features: AppFeatur
       </main>
 
       <RightSideBox features={features} />
-      <BottomMenu menuFeatures={menuFeatures} />
+      <BottomMenu menuFeatures={menuFeatures} onSearch={() => setIsSearchOpen(true)} />
     </div>
   )
 }

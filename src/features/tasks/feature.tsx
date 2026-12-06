@@ -13,6 +13,7 @@ export const tasksFeature: AppFeature = {
   menuName: 'งาน',
   menuIcon: ListTodo,
   mainPath: '/tasks',
+  isMainMenu: true,
   menuOrder: 3,
   pages: [{ path: '/tasks', element: <TasksPage /> }],
   homeCard: TasksHomeCard,

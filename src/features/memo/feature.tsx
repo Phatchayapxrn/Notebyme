@@ -14,6 +14,7 @@ export const memoFeature: AppFeature = {
   menuName: 'โน๊ต',
   menuIcon: NotebookPen,
   mainPath: '/memo',
+  isMainMenu: true,
   menuOrder: 1.5, // อยู่ติดหน้าแรก (เลข 1) เพราะใช้บ่อย
   pages: [
     { path: '/memo', element: <MemoListPage /> },

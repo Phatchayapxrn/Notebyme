@@ -2,7 +2,7 @@
 // MessageSetBox : ชุดข้อความ 1 ชุด
 //   - มุมขวาบน : ปุ่ม "คัดลอก" = คัดลอกข้อความทั้งชุด
 //   - แก้ข้อความได้เลย (บันทึกเองอัตโนมัติ)
-//   - แถบล่าง : เปลี่ยนฟอนต์ / ใส่อีโมจิ / เลื่อนขึ้น-ลง / ลบ
+//   - แถบล่าง : เปลี่ยนฟอนต์ / ใส่อีโมจิ / ย้ายหมวด / เลื่อนขึ้น-ลง / ลบ
 // =====================================================================
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ArrowDown, ArrowUp, Trash2 } from 'lucide-react'
@@ -15,19 +15,22 @@ import { SaveStatusText } from '@/shared/parts/SaveStatusText'
 import { useShowMessage } from '@/shared/parts/PopupMessage'
 import { insertAtCursor } from '@/shared/text/insertText'
 import { FANCY_STYLES, toFancyLetters } from '@/shared/text/fancyLetters'
-import { moveShopMessageToTrash, saveShopMessage } from '../../database'
+import type { Group } from '@/shared/groups/groupTypes'
+import { moveShopMessageToGroup, moveShopMessageToTrash, saveShopMessage } from '../../database'
 import type { ShopMessage } from '../../types'
 
 interface MessageSetBoxProps {
   message: ShopMessage
   /** ลำดับที่ (เริ่มที่ 1) */
   setNumber: number
+  /** หมวดข้อความทั้งหมด (ใช้ในตัวเลือก "ย้ายหมวด") */
+  groups: Group[]
   /** เลื่อนขึ้น / ลง (ไม่ใส่ = เลื่อนไม่ได้ เช่น อยู่บนสุดแล้ว) */
   onMoveUp?: () => void
   onMoveDown?: () => void
 }
 
-export function MessageSetBox({ message, setNumber, onMoveUp, onMoveDown }: MessageSetBoxProps) {
+export function MessageSetBox({ message, setNumber, groups, onMoveUp, onMoveDown }: MessageSetBoxProps) {
   const showMessage = useShowMessage()
   const textBox = useRef<HTMLTextAreaElement>(null)
   const isTyping = useRef(false)
@@ -83,6 +86,16 @@ export function MessageSetBox({ message, setNumber, onMoveUp, onMoveDown }: Mess
     else showMessage(hasSelection ? 'เปลี่ยนฟอนต์ส่วนที่เลือกแล้ว' : 'เปลี่ยนฟอนต์ทั้งชุดแล้ว')
   }
 
+  async function changeGroup(groupId: string | null) {
+    try {
+      await moveShopMessageToGroup(message.id, groupId)
+      const group = groups.find((oneGroup) => oneGroup.id === groupId)
+      showMessage(group ? `ย้ายไปหมวด ${group.name} แล้ว` : 'เอาออกจากหมวดแล้ว')
+    } catch (error) {
+      showMessage(error instanceof Error ? error.message : 'ย้ายไม่สำเร็จ', 'error')
+    }
+  }
+
   async function moveToTrash() {
     try {
       await moveShopMessageToTrash(message.id)
@@ -127,6 +140,22 @@ export function MessageSetBox({ message, setNumber, onMoveUp, onMoveDown }: Mess
       <footer className="flex flex-wrap items-center gap-0.5 border-t border-line px-2 py-1">
         <FancyFontButton onChoose={changeFont} helpText="เลือกข้อความไว้ก่อน = เปลี่ยนเฉพาะส่วนนั้น / ไม่ได้เลือก = เปลี่ยนทั้งชุด" />
         <EmojiButton onPick={(emoji) => insertAtCursor(textBox.current, text, emoji, setText)} />
+        {groups.length > 0 && (
+          <select
+            className="h-9 max-w-[9rem] truncate rounded-full border border-line bg-paper px-2 text-sm text-ink focus:border-rose focus:outline-none"
+            value={groups.some((group) => group.id === message.groupId) ? message.groupId! : ''}
+            onChange={(event) => changeGroup(event.target.value || null)}
+            aria-label={`ย้ายหมวดของชุดที่ ${setNumber}`}
+            title="ย้ายหมวด"
+          >
+            <option value="">📂 ไม่มีหมวด</option>
+            {groups.map((group) => (
+              <option key={group.id} value={group.id}>
+                {group.emoji} {group.name}
+              </option>
+            ))}
+          </select>
+        )}
         <span className="mx-1 h-5 w-px bg-line" aria-hidden="true" />
         <IconButton label="เลื่อนขึ้น" onClick={onMoveUp} disabled={!onMoveUp} className="h-9 w-9">
           <ArrowUp size={17} />

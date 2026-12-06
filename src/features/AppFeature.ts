@@ -21,6 +21,8 @@ export interface AppFeature {
   mainPath: string
   /** ลำดับในเมนู (เลขน้อยอยู่ก่อน) */
   menuOrder: number
+  /** true = ปุ่มหลัก โชว์ตลอดในแถบเมนู (ที่เหลือซ่อนอยู่ในปุ่ม "เมนู") */
+  isMainMenu?: boolean
   /** แสดงในเมนูไหม (ค่าเริ่มต้น แสดง) */
   showInMenu?: boolean
   /** true = เข้าได้โดยไม่ต้องล็อกอิน และไม่มีเมนู (เช่น หน้าล็อกอิน) */

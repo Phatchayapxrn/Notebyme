@@ -16,6 +16,9 @@ function rowToMailSet(row: Row): MailSet {
     fields: (row.fields as MailField[]) ?? [],
     orderNumber: (row.order_number as number) ?? 0,
     createdAt: row.created_at as string,
+    // ยังไม่ได้รัน 017_mail_status.sql = ยังไม่ใช้ + ไม่มีวันหมดอายุ
+    isUsed: Boolean(row.is_used),
+    expiresOn: (row.expires_on as string | null | undefined) || null,
   }
 }
 
@@ -53,6 +56,19 @@ export function splitTextToValues(text: string): string[] {
 /** แก้ชื่อ / ช่องข้อมูลของชุด */
 export async function saveMailSet(setId: string, changes: { title: string; fields: MailField[] }) {
   await updateRow(MAILS_TABLE, setId, { title: changes.title, fields: changes.fields })
+}
+
+/**
+ * ตั้งวันหมดอายุ ('YYYY-MM-DD' / null = ไม่มี)
+ * แยกจาก saveMailSet เพราะต้องรัน 017_mail_status.sql ก่อน — ถ้ายังไม่ได้รัน ชื่อ/ช่องข้อมูลจะยังบันทึกได้ตามปกติ
+ */
+export async function setMailSetExpire(setId: string, expiresOn: string | null) {
+  await updateRow(MAILS_TABLE, setId, { expires_on: expiresOn })
+}
+
+/** ติ๊ก ใช้แล้ว / ยังไม่ใช้ */
+export async function setMailSetUsed(setId: string, isUsed: boolean) {
+  await updateRow(MAILS_TABLE, setId, { is_used: isUsed })
 }
 
 /** ย้ายไปถังขยะ */

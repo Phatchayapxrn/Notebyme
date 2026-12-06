@@ -1,8 +1,13 @@
 // =====================================================================
 // MailsPage : หน้าเก็บเมล (/mails)
 // ใส่เมลกับรหัสไว้เป็นชุดๆ แล้วโชว์เป็นการ์ดให้เลือก กดเปิดการ์ด → คัดลอกทีละช่องได้
+// แยกเป็นแท็บ (จำไว้ในลิงก์ ?tab=):
+//   ยังไม่ใช้ (ใกล้หมดอายุอยู่บน) / ใช้แล้ว / หมดอายุ (เลยวันหมดอายุแล้ว ไม่ว่าใช้หรือยัง)
 // =====================================================================
-import { useState, type ClipboardEvent } from 'react'
+import { useMemo, useState, type ClipboardEvent } from 'react'
+import { useSearchParams } from 'react-router-dom'
+import { todayAsText } from '@/shared/dateTools'
+import { Tabs } from '@/shared/parts/Tabs'
 import { ClipboardPaste, Plus } from 'lucide-react'
 import { useLiveList } from '@/shared/data/useLiveList'
 import { EmptyMessage } from '@/shared/parts/EmptyMessage'
@@ -12,12 +17,36 @@ import { RoundButton } from '@/shared/parts/RoundButton'
 import { useShowMessage } from '@/shared/parts/PopupMessage'
 import { MAILS_TABLE, addMailSet, getAllMailSets, splitTextToValues } from '../database'
 import { MailSetCard } from '../parts/MailSetCard'
+import type { MailSet } from '../types'
+
+type MailTab = 'unused' | 'used' | 'expired'
+const TAB_NAMES: Record<MailTab, string> = { unused: 'ยังไม่ใช้', used: 'ใช้แล้ว', expired: 'หมดอายุ' }
+
+/** ชุดนี้อยู่แท็บไหน */
+function tabOf(set: MailSet, today: string): MailTab {
+  if (set.expiresOn && set.expiresOn < today) return 'expired'
+  return set.isUsed ? 'used' : 'unused'
+}
 
 export function MailsPage() {
   const showMessage = useShowMessage()
   const { items: sets, isLoading, errorText } = useLiveList({ tableName: MAILS_TABLE, getList: getAllMailSets })
   const [newSetId, setNewSetId] = useState<string | null>(null)
   const [pasteText, setPasteText] = useState('')
+  const [searchParams, setSearchParams] = useSearchParams()
+  const tabParam = searchParams.get('tab') as MailTab | null
+  const selectedTab: MailTab = tabParam && tabParam in TAB_NAMES ? tabParam : 'unused'
+
+  /** แบ่งชุดตามแท็บ (แท็บ "ยังไม่ใช้" : ใกล้หมดอายุอยู่บน ไม่มีวันหมดอายุอยู่ท้าย) */
+  const setsByTab = useMemo(() => {
+    const today = todayAsText()
+    const result: Record<MailTab, MailSet[]> = { unused: [], used: [], expired: [] }
+    sets.forEach((set) => result[tabOf(set, today)].push(set))
+    result.unused.sort((first, second) => (first.expiresOn ?? '9999').localeCompare(second.expiresOn ?? '9999'))
+    return result
+  }, [sets])
+  // ชุดที่เพิ่งสร้าง โชว์ในแท็บที่เปิดอยู่ด้วย จะได้แก้ต่อได้ทันที
+  const shownSets = [...setsByTab[selectedTab], ...sets.filter((set) => set.id === newSetId && !setsByTab[selectedTab].includes(set))]
 
   /** เพิ่มชุดใหม่ (ส่งข้อความมา = แยกบรรทัดเป็นช่องให้ / ไม่ส่ง = ช่องว่าง) */
   async function addSet(text?: string) {
@@ -48,6 +77,13 @@ export function MailsPage() {
     <>
       <PageTitle smallLabel="MAILS" title="เก็บเมล." underText="เมลกับรหัสแยกเป็นชุด กดคัดลอกไปใช้ต่อได้เลย" />
 
+      <Tabs
+        tabList={(Object.keys(TAB_NAMES) as MailTab[]).map((tab) => ({ id: tab, name: TAB_NAMES[tab], count: setsByTab[tab].length }))}
+        selectedId={selectedTab}
+        onSelect={(tab) => setSearchParams(tab === 'unused' ? {} : { tab }, { replace: true })}
+      />
+      <div className="pt-5" />
+
       {isLoading && <LoadingDots />}
       {errorText && <p className="mb-3 text-sm text-danger">{errorText}</p>}
 
@@ -55,7 +91,13 @@ export function MailsPage() {
         {!isLoading && sets.length === 0 && (
           <EmptyMessage emoji="✉️" title="ยังไม่มีชุดเมล" text="กด “เพิ่มชุดใหม่” แล้วใส่เมลกับรหัสไว้ ครั้งหน้ากดคัดลอกได้ทันที" />
         )}
-        {sets.map((set, index) => (
+        {sets.length > 0 && shownSets.length === 0 && (
+          <EmptyMessage
+            emoji={selectedTab === 'used' ? '📭' : selectedTab === 'expired' ? '⏳' : '🎉'}
+            title={selectedTab === 'unused' ? 'ไม่มีเมลที่ยังไม่ใช้' : `ไม่มีเมลที่${TAB_NAMES[selectedTab]}`}
+          />
+        )}
+        {shownSets.map((set, index) => (
           <MailSetCard key={set.id} set={set} setNumber={index + 1} startEditing={set.id === newSetId} />
         ))}
 
