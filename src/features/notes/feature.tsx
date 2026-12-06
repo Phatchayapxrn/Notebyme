@@ -14,6 +14,7 @@ export const notesFeature: AppFeature = {
   menuName: 'ไอเดีย',
   menuIcon: Lightbulb,
   mainPath: '/notes',
+  isMainMenu: true,
   menuOrder: 2,
   pages: [
     { path: '/notes', element: <NotesPage /> },

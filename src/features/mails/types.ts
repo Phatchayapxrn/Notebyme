@@ -17,6 +17,10 @@ export interface MailSet {
   fields: MailField[]
   orderNumber: number
   createdAt: string
+  /** ใช้งานแล้วหรือยัง */
+  isUsed: boolean
+  /** วันหมดอายุ 'YYYY-MM-DD' (null = ไม่มีวันหมดอายุ) */
+  expiresOn: string | null
 }
 
 /** จำนวนช่องข้อมูลเริ่มต้นของชุดใหม่ */

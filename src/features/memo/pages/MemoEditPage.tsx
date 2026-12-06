@@ -125,10 +125,13 @@ export function MemoEditPage() {
     }
   }, [memoId])
 
+  /** ลิงก์หน้ารายการของโฟลเดอร์ที่โน๊ตนี้อยู่ (ไม่จัดหมวด = ดูโน๊ตทั้งหมด) */
+  const folderLink = (folderId: string | null) => `/memo?folder=${folderId ?? 'all'}`
+
   /** กลับหน้ารายการ (ถ้ามีหน้าก่อนหน้าในแอพ ย้อนกลับไปหน้านั้น) */
   function goBack() {
     if ((window.history.state?.idx ?? 0) > 0) navigate(-1)
-    else navigate('/memo')
+    else navigate(folderLink(info.folderId))
   }
 
   /** กดปุ่ม ✓ : บันทึกทันที แล้วเก็บคีย์บอร์ด */
@@ -165,7 +168,7 @@ export function MemoEditPage() {
       await moveMemoToTrash(memoId)
       isMovedToTrash.current = true
       showMessage('ย้ายไปถังขยะแล้ว (กู้คืนได้ใน 30 วัน)')
-      navigate('/memo', { replace: true })
+      navigate(folderLink(info.folderId), { replace: true })
     } catch (error) {
       showMessage(error instanceof Error ? error.message : 'ลบไม่สำเร็จ', 'error')
     }

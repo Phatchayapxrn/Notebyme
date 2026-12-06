@@ -10,6 +10,7 @@ export const homeFeature: AppFeature = {
   menuName: 'หน้าแรก',
   menuIcon: House,
   mainPath: '/',
+  isMainMenu: true,
   menuOrder: 1,
   pages: [{ path: '/', element: <HomePage /> }],
 }

@@ -1,15 +1,16 @@
 // =====================================================================
 // MailSetCard : การ์ดชุดเมล 1 ชุด
-//   ปิด   : "ชุดที่ N" + "X ช่องข้อมูล" + ลูกศร (กดเพื่อเปิด)
+//   ปิด   : "ชุดที่ N" + "X ช่องข้อมูล" + ป้ายวันหมดอายุ + ปุ่ม ใช้แล้ว/ยังไม่ใช้ + ลูกศร (กดเพื่อเปิด)
 //   เปิด  : ช่องข้อมูลทีละช่อง แต่ละช่องมีปุ่มคัดลอกมุมขวา
-//   แก้ไข : แก้ชื่อชุด / ชื่อช่อง / ค่า เพิ่ม-ลบช่อง ลบทั้งชุด (กด "บันทึก" ถึงจะเก็บ)
+//   แก้ไข : แก้ชื่อชุด / วันหมดอายุ / ชื่อช่อง / ค่า เพิ่ม-ลบช่อง ลบทั้งชุด (กด "บันทึก" ถึงจะเก็บ)
 // =====================================================================
 import { useState, type ClipboardEvent } from 'react'
-import { ChevronDown, Copy, Pencil, Plus, Trash2, X } from 'lucide-react'
+import { Check, ChevronDown, Copy, Pencil, Plus, Trash2, X } from 'lucide-react'
+import { daysUntil, showFullDate } from '@/shared/dateTools'
 import { RoundButton, IconButton } from '@/shared/parts/RoundButton'
 import { useShowMessage } from '@/shared/parts/PopupMessage'
 import { copyText } from '@/shared/text/copyText'
-import { moveMailSetToTrash, saveMailSet, splitTextToValues } from '../database'
+import { moveMailSetToTrash, saveMailSet, setMailSetExpire, setMailSetUsed, splitTextToValues } from '../database'
 import type { MailField, MailSet } from '../types'
 
 interface MailSetCardProps {
@@ -32,6 +33,18 @@ export function MailSetCard({ set, setNumber, startEditing = false }: MailSetCar
   const [isSaving, setIsSaving] = useState(false)
   const [title, setTitle] = useState(set.title)
   const [fields, setFields] = useState<MailField[]>(set.fields)
+  const [expiresOn, setExpiresOn] = useState(set.expiresOn ?? '')
+  const daysLeft = set.expiresOn ? daysUntil(set.expiresOn) : null
+
+  /** ติ๊ก ใช้แล้ว / ยังไม่ใช้ (กดได้เลย ไม่ต้องเข้าโหมดแก้ไข) */
+  async function toggleUsed() {
+    try {
+      await setMailSetUsed(set.id, !set.isUsed)
+      showMessage(set.isUsed ? 'ย้ายกลับไป "ยังไม่ใช้" แล้ว' : 'ย้ายไป "ใช้แล้ว" แล้ว')
+    } catch (error) {
+      showMessage(error instanceof Error ? error.message : 'ไม่สำเร็จ', 'error')
+    }
+  }
 
   /** คัดลอกค่าของช่องเดียว */
   async function copyField(field: MailField, index: number) {
@@ -47,6 +60,7 @@ export function MailSetCard({ set, setNumber, startEditing = false }: MailSetCar
   function startEdit() {
     setTitle(set.title)
     setFields(set.fields)
+    setExpiresOn(set.expiresOn ?? '')
     setIsOpen(true)
     setIsEditing(true)
   }
@@ -73,6 +87,7 @@ export function MailSetCard({ set, setNumber, startEditing = false }: MailSetCar
     setIsSaving(true)
     try {
       await saveMailSet(set.id, { title: title.trim(), fields })
+      if ((expiresOn || null) !== set.expiresOn) await setMailSetExpire(set.id, expiresOn || null)
       setIsEditing(false)
       showMessage('บันทึกแล้ว')
     } catch (error) {
@@ -106,9 +121,24 @@ export function MailSetCard({ set, setNumber, startEditing = false }: MailSetCar
               ชุดที่ {setNumber}
               {set.title && <span className="font-normal text-soft"> · {set.title}</span>}
             </span>
-            <span className="block text-sm text-soft">{set.fields.length} ช่องข้อมูล</span>
+            <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-soft">
+              {set.fields.length} ช่องข้อมูล
+              {daysLeft !== null && <ExpireBadge daysLeft={daysLeft} />}
+            </span>
           </span>
           <ChevronDown size={20} className={`flex-none text-soft transition ${isOpen ? 'rotate-180' : ''}`} aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          onClick={toggleUsed}
+          aria-pressed={set.isUsed}
+          title={set.isUsed ? 'กดเพื่อย้ายกลับเป็น "ยังไม่ใช้"' : 'กดเมื่อใช้เมลนี้แล้ว'}
+          className={`mr-2 inline-flex h-9 flex-none items-center gap-1 rounded-full border-2 px-3 text-sm transition ${
+            set.isUsed ? 'border-wine bg-wine text-paper' : 'border-line bg-paper text-soft hover:border-pink hover:text-ink'
+          }`}
+        >
+          {set.isUsed && <Check size={15} aria-hidden="true" />}
+          {set.isUsed ? 'ใช้แล้ว' : 'ยังไม่ใช้'}
         </button>
         {isOpen && !isEditing && (
           <IconButton label="แก้ไขชุดนี้" onClick={startEdit} className="mr-3">
@@ -146,6 +176,25 @@ export function MailSetCard({ set, setNumber, startEditing = false }: MailSetCar
                 <span className="mb-1 block text-sm font-semibold text-soft">ชื่อชุด (ไม่ใส่ก็ได้)</span>
                 <input className="text-input" value={title} onChange={(event) => setTitle(event.target.value)} maxLength={100} />
               </label>
+
+              <div>
+                <span className="mb-1 block text-sm font-semibold text-soft">วันหมดอายุ (ไม่ใส่ก็ได้)</span>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="date"
+                    className="text-input min-w-0 flex-1"
+                    value={expiresOn}
+                    onChange={(event) => setExpiresOn(event.target.value)}
+                    aria-label="วันหมดอายุของเมลชุดนี้"
+                  />
+                  {expiresOn && (
+                    <RoundButton look="ghost" size="small" onClick={() => setExpiresOn('')}>
+                      ล้าง
+                    </RoundButton>
+                  )}
+                </div>
+                {expiresOn && <p className="mt-1 text-xs text-soft">หมดอายุ {showFullDate(expiresOn)}</p>}
+              </div>
 
               {fields.map((field, index) => (
                 <div key={index} className="rounded-2xl border border-line p-3">
@@ -201,4 +250,11 @@ export function MailSetCard({ set, setNumber, startEditing = false }: MailSetCar
       )}
     </article>
   )
+}
+
+/** ป้ายบอกวันหมดอายุ: หมดแล้ว / วันนี้ / เหลือ N วัน (เหลือไม่เกิน 3 วัน = สีเตือน) */
+function ExpireBadge({ daysLeft }: { daysLeft: number }) {
+  const text = daysLeft < 0 ? 'หมดอายุแล้ว' : daysLeft === 0 ? 'หมดอายุวันนี้' : `เหลือ ${daysLeft} วัน`
+  const colorClass = daysLeft <= 3 ? 'bg-danger/15 text-danger' : 'bg-blush text-wine'
+  return <span className={`rounded-full px-2 py-0.5 font-typewriter text-xs ${colorClass}`}>{text}</span>
 }
